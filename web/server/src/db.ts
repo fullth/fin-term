@@ -14,7 +14,7 @@ const DB_PATH = process.env.DB_PATH ?? join(__dirname, '../data/fin-term.db');
 const dir = dirname(DB_PATH);
 if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 
-const db = new Database(DB_PATH);
+export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL'); // 동시 읽기/쓰기 안정성
 
 db.exec(`

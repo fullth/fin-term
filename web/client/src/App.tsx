@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Quote, NewsItem, NewsScope, Detail, HotItem, LabelEntry, CoinMeta } from './lib/types';
 import { api } from './lib/api';
+import { startVisitorAnalytics, trackVisitorAction } from './lib/visitor-analytics';
 import { loadPersisted, savePersisted, loadBriefHistory, type BriefEntry } from './lib/storage';
 import { bootChannelTalk, openChannelTalk } from './lib/channel-talk';
 import { bootDonate } from './lib/donate';
@@ -152,6 +153,7 @@ export function App() {
   }, [mode, selected, watchlist]);
 
   const addCoin = (c: CoinMeta) => {
+    if (!coins.some((coin) => coin.id === c.id)) trackVisitorAction('watchlist_add');
     setCoins((cs) => (cs.some((x) => x.id === c.id) ? cs : [...cs, c]));
     setSelectedCoin(c.symbol);
   };
@@ -165,7 +167,7 @@ export function App() {
         setStockConnection((current) => ({ ...current, issue: null }));
       })
       .catch(() => setStockConnection((current) => ({ ...current, issue: '시장 지표 갱신 실패' })));
-    api.visit().catch(() => {});
+    startVisitorAnalytics();
   }, []);
 
   // SSE 시세 스트림 — watchlist 바뀌면 재연결
@@ -309,6 +311,7 @@ export function App() {
 
   const addSymbol = (sym: string, name: string) => {
     const up = sym.toUpperCase();
+    if (!watchlist.includes(up)) trackVisitorAction('watchlist_add');
     setWatchlist((w) => (w.includes(up) ? w : [...w, up]));
     setNames((n) => ({ ...n, [up]: name }));
     setSelected(up);

@@ -1,0 +1,23 @@
+/* Only token values change in office mode; component structure stays shared. */
+:root[data-office] {
+  --ft-color-bg: #0d1013;
+  --ft-color-surface: #12161a;
+  --ft-color-input: #151a1f;
+  --ft-color-chrome: #11151a;
+  --ft-color-border: #303740;
+  --ft-color-border-control: #515b66;
+  --ft-color-text: #c7cdd4;
+  --ft-color-muted: #9aa4af;
+  --ft-color-dim: #7f8994;
+  --ft-color-accent: #aab4be;
+  --ft-color-accent-bg: rgba(151, 163, 175, .08);
+  --ft-color-accent-strong: rgba(151, 163, 175, .14);
+  --ft-color-blue: #8f9aa6;
+  --ft-color-ai: #939da8;
+  --ft-color-warning: #a7b0ba;
+  --ft-color-danger: #89949f;
+  --ft-color-success: #9ba6b1;
+  --ft-color-market-up: #aab3bc;
+  --ft-color-market-down: #7f8a95;
+  --ft-color-focus: #8c98a4;
+}

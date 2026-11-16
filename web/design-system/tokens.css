@@ -1,0 +1,69 @@
+/* fin-term foundations. Shared by the Vite client and standalone server HTML. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces and hierarchy */
+  --ft-color-bg: #000000;
+  --ft-color-surface: #050608;
+  --ft-color-input: #0b0d10;
+  --ft-color-chrome: #080a0d;
+  --ft-color-track: #151b24;
+  --ft-color-border: #2a2f37;
+  --ft-color-border-control: #4b5563;
+  --ft-color-scrollbar: #29313b;
+  --ft-color-scrollbar-hover: #46515f;
+  --ft-color-text: #d7dbe0;
+  --ft-color-muted: #9aa4b2;
+  --ft-color-dim: #6b7280;
+
+  /* Cyan selects and focuses; status colors carry their own meaning. */
+  --ft-color-accent: #22d3ee;
+  --ft-color-accent-bg: rgba(34, 211, 238, .08);
+  --ft-color-accent-strong: rgba(34, 211, 238, .14);
+  --ft-color-info: var(--ft-color-accent);
+  --ft-color-success: #22c55e;
+  --ft-color-warning: #eab308;
+  --ft-color-warning-bg: rgba(234, 179, 8, .08);
+  --ft-color-warning-border: rgba(234, 179, 8, .35);
+  --ft-color-danger: #ef4444;
+  --ft-color-danger-text: #fca5a5;
+  --ft-color-danger-bg: rgba(239, 68, 68, .08);
+  --ft-color-danger-border: rgba(239, 68, 68, .4);
+  --ft-color-ai: #c026d3;
+  --ft-color-blue: #3b82f6;
+  --ft-color-market-up: #f43f5e;
+  --ft-color-market-down: var(--ft-color-blue);
+  --ft-color-chart-muted: #344655;
+
+  /* Existing navigation keeps its current appearance until explicitly migrated. */
+  --ft-color-legacy-selected: #3fb950;
+  --ft-color-legacy-selected-bg: rgba(63, 185, 80, .1);
+
+  --ft-font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --ft-font-mono: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+  --ft-size-caption: 11px;
+  --ft-size-small: 12px;
+  --ft-size-body: 14px;
+  --ft-size-section: 15px;
+  --ft-size-title: 29px;
+  --ft-size-metric: 34px;
+  --ft-leading-body: 1.6;
+  --ft-weight-medium: 500;
+  --ft-weight-semibold: 600;
+  --ft-weight-bold: 700;
+
+  --ft-space-1: 4px;
+  --ft-space-2: 8px;
+  --ft-space-3: 12px;
+  --ft-space-4: 16px;
+  --ft-space-5: 20px;
+  --ft-space-6: 24px;
+  --ft-space-8: 32px;
+  --ft-space-10: 40px;
+  --ft-radius-sm: 4px;
+  --ft-radius-panel: 5px;
+  --ft-radius-legacy: 8px;
+  --ft-control-height: 36px;
+  --ft-focus-width: 2px;
+  --ft-focus-offset: 3px;
+}

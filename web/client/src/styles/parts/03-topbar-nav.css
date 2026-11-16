@@ -47,12 +47,12 @@
 .mode-btn:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(57,197,207,.1); }
 /* 활성 = 초록 박스 (C2) */
 .mode-btn.active {
-  color: #3fb950; border-color: #3fb950; background: rgba(63,185,80,.1); font-weight: 600;
+  color: var(--ft-color-legacy-selected); border-color: var(--ft-color-legacy-selected); background: var(--ft-color-legacy-selected-bg); font-weight: 600;
 }
 /* 그룹 구분선 */
 .nav-sep { color: var(--dim2, #3d444d); margin: 0 2px; user-select: none; }
 /* 실시간 표시 */
-.nav-live { color: #3fb950; font-size: 12px; margin-left: 2px; }
+.nav-live { color: var(--ft-color-legacy-selected); font-size: 12px; margin-left: 2px; }
 .nav-live.state-connecting, .nav-live.state-reconnecting { color: var(--yellow); }
 .nav-live.state-stale { color: var(--red); }
 .nav-live.state-idle { color: var(--dim); }
@@ -71,7 +71,7 @@
   background: transparent; color: var(--txt); font-family: var(--mono); text-align: left;
 }
 .nav-menu-item:hover { border-color: var(--border); background: var(--accent-bg); color: var(--cyan); }
-.nav-menu-item.active { color: #3fb950; }
+.nav-menu-item.active { color: var(--ft-color-legacy-selected); }
 .nav-menu-item span { color: var(--dim); font-size: 10px; }
 .nav-menu-pop > .mode-btn, .nav-menu-pop > .alert-btn-wrap > .mode-btn { width: 100%; min-height: 30px; justify-content: space-between; }
 /* 변동 알림 버튼 — 꺼짐도 살짝 강조, 켜짐이면 빨강으로 확실히 */

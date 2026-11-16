@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { recordVisit, getStats, claimDailyBrief, releaseDailyBrief, saveDailyBrief, listDailyBriefs } from './db.js';
 import { parseUA } from './ua.js';
 import { ADMIN_HTML } from './admin-page.js';
+import { mountVisitorRoutes } from './visitor-routes.js';
 import { fetchQuotes } from '../../../src/sources/quote.js';
 import { fetchNews } from '../../../src/sources/rss.js';
 import { fetchDetail } from '../../../src/sources/detail.js';
@@ -115,6 +116,8 @@ function adminAuth(req: Request, res: Response, next: () => void): void {
   }
   res.set('WWW-Authenticate', 'Basic realm="fin-term admin"').status(401).end();
 }
+
+mountVisitorRoutes(app, adminAuth);
 
 // 헬스체크 — Railway healthcheckPath 와 일치
 app.get('/health', (_req, res) => res.json({ status: 'ok', ts: Date.now() }));
@@ -465,6 +468,7 @@ app.get('/api/stream/crypto', (req, res) => {
 // ── 관리자 대시보드 (Basic Auth + 독립 HTML) ─────────────────────────
 // SPA fallback(아래)보다 먼저 등록해야 /admin 이 index.html 로 흡수되지 않는다.
 app.get('/admin', adminAuth, (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   res.type('html').send(ADMIN_HTML);
 });
 

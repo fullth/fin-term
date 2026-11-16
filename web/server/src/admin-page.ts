@@ -1,149 +1,40 @@
-// 관리자 대시보드 — 빌드 불필요한 독립 HTML 1장. 메인 PWA/SW 와 완전 분리.
-// /api/admin/stats 를 주기 폴링해 실시간 동시접속·재방문을 갱신한다.
-// Basic Auth 통과 후에만 서빙되므로 인증 로직은 여기 없다.
-export const ADMIN_HTML = `<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex, nofollow" />
-<title>fin-term · 방문 통계</title>
+import { readFileSync } from 'node:fs';
+import { DESIGN_SYSTEM_CSS } from './design-system.js';
+
+const ADMIN_PAGE_CSS = readFileSync(new URL('./admin-page.css', import.meta.url), 'utf8');
+
+// Shared visual foundations live in web/design-system/.
+// Standalone administrator page. Data remains protected by the existing Basic Auth gate.
+export const ADMIN_HTML = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>fin-term 방문자 분석</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #0b0e14; color: #d8dee9; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 24px; }
-  h1 { font-size: 18px; margin: 0 0 4px; color: #88c0d0; }
-  .sub { color: #6b7280; font-size: 12px; margin-bottom: 20px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
-  .card { background: #11151f; border: 1px solid #1f2733; border-radius: 8px; padding: 14px 16px; }
-  .card .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
-  .card .value { font-size: 28px; font-weight: 700; margin-top: 4px; color: #eceff4; }
-  .card.live .value { color: #a3be8c; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1f2733; }
-  th { color: #6b7280; font-weight: 600; font-size: 11px; text-transform: uppercase; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .hash { color: #81a1c1; }
-  .section { margin-bottom: 28px; }
-  .section h2 { font-size: 13px; color: #88c0d0; margin: 0 0 8px; }
-  .muted { color: #4b5563; }
-  .err { color: #bf616a; }
-  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-  .bar-row { display: grid; grid-template-columns: 110px 1fr 44px; align-items: center; gap: 8px; margin: 5px 0; }
-  .bar-label { font-size: 12px; color: #d8dee9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar-track { background: #1f2733; border-radius: 4px; height: 14px; overflow: hidden; }
-  .bar-fill { background: #5e81ac; height: 100%; }
-  .bar-num { text-align: right; font-size: 12px; color: #88c0d0; font-variant-numeric: tabular-nums; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a3be8c; margin-right: 6px; animation: pulse 2s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
-</style>
-</head>
-<body>
-  <h1>fin-term 방문 통계</h1>
-  <div class="sub"><span class="dot"></span><span id="updated">불러오는 중…</span></div>
-
-  <div class="cards">
-    <div class="card live"><div class="label">실시간 연결</div><div class="value" id="live-conn">–</div></div>
-    <div class="card live"><div class="label">실시간 사용자</div><div class="value" id="live-users">–</div></div>
-    <div class="card"><div class="label">오늘 방문</div><div class="value" id="today">–</div></div>
-    <div class="card"><div class="label">고유 방문자</div><div class="value" id="unique">–</div></div>
-    <div class="card"><div class="label">누적 방문</div><div class="value" id="total">–</div></div>
-    <div class="card"><div class="label">브리핑 이용(누적)</div><div class="value" id="brief-total">–</div></div>
-    <div class="card"><div class="label">브리핑 이용(오늘)</div><div class="value" id="brief-today">–</div></div>
-  </div>
-
-  <div class="section">
-    <h2>환경 분포</h2>
-    <div class="grid3">
-      <div><div class="muted" style="font-size:11px;margin-bottom:6px;">OS</div><div id="os-bars"></div></div>
-      <div><div class="muted" style="font-size:11px;margin-bottom:6px;">기기</div><div id="device-bars"></div></div>
-      <div><div class="muted" style="font-size:11px;margin-bottom:6px;">브라우저</div><div id="browser-bars"></div></div>
-    </div>
-  </div>
-
-  <div class="section">
-    <h2>이벤트</h2>
-    <table>
-      <thead><tr><th>종류</th><th class="num">누적</th><th class="num">오늘</th><th class="num">고유 사용자</th></tr></thead>
-      <tbody id="event-rows"><tr><td colspan="4" class="muted">–</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <h2>현재 접속 중</h2>
-    <table>
-      <thead><tr><th>IP (해시 앞 8자리)</th><th>접속 시각</th></tr></thead>
-      <tbody id="live-rows"><tr><td colspan="2" class="muted">–</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section">
-    <h2>재방문 (2회 이상)</h2>
-    <table>
-      <thead><tr><th>IP (해시 앞 8자리)</th><th class="num">방문 횟수</th><th>최초</th><th>최근</th></tr></thead>
-      <tbody id="returning-rows"><tr><td colspan="4" class="muted">–</td></tr></tbody>
-    </table>
-  </div>
-
+${DESIGN_SYSTEM_CSS}
+${ADMIN_PAGE_CSS}
+</style></head><body>
+<aside class="sidebar"><a class="brand" href="/">fin<span>-</span>term<span>.</span></a><p class="caption">SERVICE INSIGHTS</p><div class="nav-label">WORKSPACE</div><nav class="nav"><a href="#overview">↗　방문자 분석</a><a href="#features">▦　기능 사용</a><a href="#definitions">≡　측정 기준</a></nav><div class="sidebar-bottom"><strong>숫자보다 실제 사용</strong>익명 브라우저 기준으로<br>서비스 이용을 살펴봅니다.</div></aside>
+<main><header><div><p class="eyebrow">AUDIENCE OVERVIEW</p><h1>방문자 분석</h1><p class="sub">얼마나 왔는지, 실제로 사용하고 다시 찾았는지.</p></div><div class="tools"><div class="seg ft-segmented" aria-label="집계 기간"><button data-days="7" class="active" aria-pressed="true">7일</button><button data-days="30" aria-pressed="false">30일</button></div><button class="button ft-button" id="refresh">↻ 새로고침</button></div></header>
+<div class="status"><span id="range">집계를 불러오는 중</span><span id="received">수신 상태 확인 중</span></div>
+<div class="demo ft-notice" data-tone="warning" id="demo" hidden><strong>디자인 시안 / 예시 데이터</strong>　화면 확인용 합성 데이터입니다. 실제 방문자 통계가 아닙니다.</div><div class="error ft-notice" data-tone="danger" id="error" role="alert" hidden></div>
+<section class="cards" id="overview" aria-label="선택 기간 요약">
+<div class="card ft-panel"><div class="metric-label">방문 브라우저 <span class="metric-icon">◎</span></div><div class="value ft-metric-value" id="visitors">—</div><p class="metric-note">중복을 제거한 익명 브라우저</p><p class="comparison" id="visitor-diff">집계 확인 중</p></div>
+<div class="card primary ft-panel"><div class="metric-label">활동 방문자 <span class="metric-icon">↗</span></div><div class="value ft-metric-value" id="engaged">—</div><p class="metric-note">조작하며 30초 이상 이용 또는 핵심 행동</p><p class="comparison" id="engaged-diff">집계 확인 중</p></div>
+<div class="card ft-panel"><div class="metric-label">핵심 기능 사용자 <span class="metric-icon">◇</span></div><div class="value ft-metric-value" id="core">—</div><p class="metric-note">브리핑 읽기, 관심종목 추가, 일지 작성</p><p class="comparison" id="core-rate">집계 확인 중</p></div>
+<div class="card ft-panel"><div class="metric-label">재방문 활동 방문자 <span class="metric-icon">↶</span></div><div class="value ft-metric-value" id="returning">—</div><p class="metric-note">이전 날짜 방문 기록이 있는 활동 방문자</p><p class="comparison">최근 90일 기록 안에서 확인</p></div></section>
+<div class="grid"><section class="panel ft-panel"><div class="panel-header"><h2>방문과 실제 사용 추이</h2><div class="legend"><span><i class="key"></i>방문</span><span><i class="key accent"></i>활동</span></div></div><div class="panel-body"><div id="trend" class="empty">집계를 불러오는 중입니다.</div><div class="chart-foot"><span id="session-note">—</span><span>한국 시간 / 오늘은 집계 중</span></div></div></section>
+<section class="panel ft-panel"><div class="panel-header"><h2>방문 이후의 사용</h2><span class="tag ft-badge">브라우저 기준</span></div><div class="panel-body" id="funnel"><div class="empty">집계를 불러오는 중입니다.</div></div></section></div>
+<div class="grid"><section class="panel ft-panel"><div class="panel-header"><h2>어디서 온 방문자가 사용하는가</h2><span class="tag ft-badge">세션 시작 유입 기준</span></div><div class="panel-body"><table class="ft-table"><thead><tr><th>유입 경로</th><th class="num">방문</th><th class="num">활동</th><th class="num">활동 비율</th></tr></thead><tbody id="sources"><tr><td colspan="4">집계 확인 중</td></tr></tbody></table><p class="devices" id="devices"></p></div></section>
+<section class="panel ft-panel" id="features"><div class="panel-header"><h2>무엇을 사용했는가</h2><span class="tag ft-badge">중복 제거</span></div><div class="panel-body features" id="actions"><div class="empty">집계를 불러오는 중입니다.</div></div></section></div>
+<section class="quality"><div><strong id="collection">수집 상태 확인 중</strong><p id="collection-note">미수집 기간은 0으로 해석하지 않습니다.</p></div><button class="button ft-button" id="exclude">이 브라우저를 운영자로 제외</button></section>
+<details class="definitions" id="definitions"><summary>숫자를 읽기 전에 / 집계 기준과 한계</summary><ul><li>실제 사람 수가 아닌 90일 익명 쿠키 기준입니다. 쿠키 삭제, 다른 기기와 브라우저는 별도로 집계됩니다. 쿠키를 허용하지 않으면 수치가 부정확할 수 있습니다.</li><li>집계 세션은 30분 동안 요청이 없거나 한국 날짜가 바뀌면 새로 시작합니다. 같은 날짜의 새로고침과 여러 탭은 같은 브라우저의 활성 세션에 합쳐집니다. 밤새 켜 둔 화면도 새 날짜에 활동하면 그날의 방문으로 집계됩니다.</li><li>활동 방문자는 화면을 보고 조작하며 누적 30초 이상 이용했거나 핵심 행동을 실행한 브라우저입니다. 자동 갱신과 단순 API 조회는 핵심 행동이 아닙니다.</li><li>브리핑 읽기는 전체보기를 화면에서 10초 이상 확인한 경우입니다. 일지 작성은 내용이 있는 기록의 최초 저장 성공이며, 관심종목은 신규 추가만 집계합니다. 행동별 브라우저 수는 서로 중복될 수 있습니다.</li><li>기존 IP 방문 통계는 새 지표에 합치지 않습니다. 개발 호스트, 알려진 봇, 제외를 설정한 운영자 브라우저는 제외됩니다. 봇을 완벽하게 판별하거나 데이터 위조를 방지하는 지표는 아닙니다.</li><li>계정, IP, 일지 내용과 종목명은 새 집계에 저장하지 않습니다. 유입은 알려진 소스 그룹만 보관하며 전체 URL과 검색어를 저장하지 않습니다. 세션 기록은 90일 후 수집 시 정리합니다.</li><li>재방문 활동 방문자는 앞선 날짜의 방문 기록이 있는 브라우저입니다. 7일 유지율이나 전체 기간의 사람 수를 뜻하지 않습니다. 경로별 브라우저는 여러 경로에 중복될 수 있습니다.</li><li>마지막 수신은 요청 저장 시각입니다. 오랫동안 수신이 없으면 실제 방문이 없는지 수집 문제가 있는지 추가 확인이 필요합니다. 클라이언트 전송 실패, 차단과 서버 장애로 누락될 수 있습니다.</li></ul></details>
+<footer class="footer"><span>fin-term / 운영자 전용</span><span id="updated">집계 불러오는 중</span></footer></main>
 <script>
-  const fmt = (ms) => { if (!ms) return '–'; const d = new Date(ms); return d.toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); };
-  const short = (h) => h ? h.slice(0, 8) : '–';
-  const set = (id, v) => { document.getElementById(id).textContent = v; };
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  // 분포 막대 렌더 — 최댓값 기준 상대 너비.
-  function renderBars(id, rows) {
-    const el = document.getElementById(id);
-    if (!rows || !rows.length) { el.innerHTML = '<div class="muted" style="font-size:12px;">데이터 없음</div>'; return; }
-    const max = Math.max(...rows.map((r) => r.count), 1);
-    el.innerHTML = rows.map((r) =>
-      '<div class="bar-row"><div class="bar-label" title="' + esc(r.label) + '">' + esc(r.label) +
-      '</div><div class="bar-track"><div class="bar-fill" style="width:' + Math.round((r.count / max) * 100) + '%"></div></div>' +
-      '<div class="bar-num">' + r.count + '</div></div>'
-    ).join('');
-  }
-
-  async function load() {
-    try {
-      const r = await fetch('/api/admin/stats', { headers: { 'Cache-Control': 'no-cache' } });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const s = await r.json();
-      set('live-conn', s.live.connections);
-      set('live-users', s.live.uniqueUsers);
-      set('today', s.todayCount);
-      set('unique', s.uniqueIps);
-      set('total', s.total);
-
-      const brief = (s.events || []).find((e) => e.type === 'brief');
-      set('brief-total', brief ? brief.total : 0);
-      set('brief-today', brief ? brief.today : 0);
-
-      renderBars('os-bars', s.os);
-      renderBars('device-bars', s.device);
-      renderBars('browser-bars', s.browser);
-
-      const ev = document.getElementById('event-rows');
-      ev.innerHTML = (s.events && s.events.length)
-        ? s.events.map((e) => '<tr><td>' + esc(e.type) + '</td><td class="num">' + e.total + '</td><td class="num">' + e.today + '</td><td class="num">' + e.uniqueUsers + '</td></tr>').join('')
-        : '<tr><td colspan="4" class="muted">이벤트 없음</td></tr>';
-
-      const lr = document.getElementById('live-rows');
-      lr.innerHTML = s.live.sessions.length
-        ? s.live.sessions.map((x) => '<tr><td class="hash">' + short(x.ipHash) + '</td><td>' + fmt(x.connectedAt) + '</td></tr>').join('')
-        : '<tr><td colspan="2" class="muted">접속자 없음</td></tr>';
-
-      const rr = document.getElementById('returning-rows');
-      rr.innerHTML = s.returning.length
-        ? s.returning.map((x) => '<tr><td class="hash">' + short(x.ip_hash) + '</td><td class="num">' + x.visit_count + '</td><td>' + fmt(x.first_at) + '</td><td>' + fmt(x.last_at) + '</td></tr>').join('')
-        : '<tr><td colspan="4" class="muted">재방문 없음</td></tr>';
-
-      document.getElementById('updated').textContent = '갱신 ' + new Date().toLocaleTimeString('ko-KR');
-    } catch (e) {
-      document.getElementById('updated').innerHTML = '<span class="err">갱신 실패: ' + e.message + '</span>';
-    }
-  }
-  load();
-  setInterval(load, 5000);
-</script>
-</body>
-</html>`;
+let days=7,loading=false;const $=id=>document.getElementById(id),num=n=>Number(n).toLocaleString('ko-KR'),pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—',esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt=at=>new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+function difference(current,previous,incomplete){if(incomplete)return '비교 기간의 수집이 불완전합니다';const diff=current-previous;return '직전 동기간 대비 '+(diff>0?'+':'')+num(diff);}
+function render(s){const c=s.current,p=s.previous;$('demo').hidden=!s.demo;$('exclude').disabled=Boolean(s.demo || s.operatorExcluded);$('exclude').textContent=s.operatorExcluded?'이 브라우저는 집계에서 제외됩니다':'이 브라우저를 운영자로 제외';$('range').textContent=s.from+' — '+s.to+' / '+days+'일'+(s.partial?' / 일부 기간 미수집':'');$('received').textContent=s.lastReceivedAt?'마지막 수신 '+fmt(s.lastReceivedAt):'아직 수신된 기록이 없습니다';for(const key of ['visitors','engaged','core','returning'])$(key).textContent=num(c[key]);$('visitor-diff').textContent=difference(c.visitors,p.visitors,s.previousPartial);$('engaged-diff').textContent=difference(c.engaged,p.engaged,s.previousPartial);$('core-rate').textContent='전체 방문의 '+pct(c.core,c.visitors);$('session-note').textContent='방문 세션 '+num(c.sessions)+'회 / 화면 로드 '+num(c.views)+'회';
+const observed=s.trend.filter(d=>d.observed),max=Math.max(4,Math.ceil(Math.max(0,...observed.map(d=>d.visitors))/4)*4),w=640,h=180,n=s.trend.length,bw=Math.min(18,480/n/2);let svg='<svg class="chart" viewBox="0 0 640 220" role="img" aria-label="일별 방문 브라우저와 활동 방문자 추이. 각 막대에 날짜와 값이 표시됩니다.">';[0,.5,1].forEach(v=>{const y=h-v*150;svg+='<line x1="30" x2="630" y1="'+y+'" y2="'+y+'" stroke="var(--ft-color-border)"/><text x="3" y="'+(y+4)+'">'+Math.round(max*v)+'</text>';});s.trend.forEach((d,i)=>{const x=42+i*570/Math.max(1,n-1);if(d.observed){const a=d.visitors/max*150,b=d.engaged/max*150;svg+='<g><title>'+esc(d.day)+': 방문 '+d.visitors+', 활동 '+d.engaged+'</title><rect x="'+(x-bw)+'" y="'+(h-a)+'" width="'+bw+'" height="'+a+'" rx="2" fill="var(--ft-color-chart-muted)"/><rect x="'+(x+2)+'" y="'+(h-b)+'" width="'+bw+'" height="'+b+'" rx="2" fill="var(--ft-color-accent)"/></g>';}if(i===0||i===n-1||(n===7&&i%2===0))svg+='<text x="'+x+'" y="208" text-anchor="middle">'+esc(d.day.slice(5).replace('-','.'))+'</text>';});svg+='</svg>';$('trend').className='';$('trend').innerHTML=c.sessions?svg:'<div class="empty"><strong>아직 관측된 방문이 없습니다</strong><span>수집 시작 이후 기록부터 표시합니다.</span></div>';
+$('funnel').innerHTML=[['전체 방문',c.visitors],['활동 방문',c.engaged],['핵심 기능 사용',c.core]].map(([label,count])=>'<div class="funnel-row"><div class="funnel-top"><span>'+label+'</span><strong>'+num(count)+' <small>'+pct(count,c.visitors)+'</small></strong></div><div class="track"><div class="fill" style="width:'+(c.visitors?count/c.visitors*100:0)+'%"></div></div></div>').join('')+'<p class="funnel-note">활동 방문은 단순 로드와 구분합니다.<br>같은 브라우저의 반복 행동은 중복 제거합니다.</p>';
+$('sources').innerHTML=s.sources.length?s.sources.map(r=>'<tr><td><span class="source-name"><span class="source-badge">'+esc(r.label[0])+'</span>'+esc(r.label)+'</span></td><td class="num">'+num(r.visitors)+'</td><td class="num">'+num(r.engaged)+'</td><td class="num">'+pct(r.engaged,r.visitors)+'</td></tr>').join(''):'<tr><td colspan="4">유입 데이터가 쌓이면 표시됩니다.</td></tr>';$('devices').textContent=s.devices.map(r=>r.label+' '+num(r.visitors)).join(' / ');
+const labels={brief_read:['브리핑 읽기','전체보기를 화면에서 10초 이상 확인'],watchlist_add:['관심종목 추가','기본 목록을 제외한 신규 추가'],diary_save:['투자일지 작성','내용이 있는 기록의 최초 저장 성공']};$('actions').innerHTML=s.actions.map(r=>'<div class="feature"><div><p>'+labels[r.action][0]+'</p><small>'+labels[r.action][1]+'</small></div><strong>'+num(r.visitors)+'</strong></div>').join('');$('collection').textContent='수집 시작 '+fmt(s.startedAt)+' / 운영자 제외 세션 '+num(s.excludedSessions)+'회';$('collection-note').textContent='이전 IP 통계와 분리 / 익명 쿠키 기준 / 미수집 기간은 비교에서 제외';$('updated').textContent='조회 '+fmt(s.generatedAt)+' / 한국 시간';}
+async function load(){if(loading)return;loading=true;$('refresh').disabled=true;document.querySelectorAll('[data-days]').forEach(b=>b.disabled=true);try{const r=await fetch('/api/admin/analytics?days='+days,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);render(await r.json());$('error').hidden=true;}catch(e){$('error').hidden=false;$('error').textContent='집계를 불러오지 못했습니다. 관리자 인증과 연결 상태를 확인하세요. 이전 표시 값은 최신 값이 아닐 수 있습니다.';$('received').textContent='조회 실패 / 수신 상태 확인 필요';}finally{loading=false;$('refresh').disabled=false;document.querySelectorAll('[data-days]').forEach(b=>b.disabled=false);}}
+document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(v=>{v.classList.toggle('active',v===b);v.setAttribute('aria-pressed',String(v===b));});load();});$('refresh').onclick=load;$('exclude').onclick=async()=>{try{const r=await fetch('/api/admin/analytics/exclude',{method:'POST'});if(!r.ok)throw Error();$('exclude').textContent='이 브라우저는 집계에서 제외됩니다';load();}catch{$('error').hidden=false;$('error').textContent='운영자 제외 설정에 실패했습니다. 다시 시도해 주세요.';}};load();setInterval(()=>{if(!document.hidden)load();},60000);
+</script></body></html>`;

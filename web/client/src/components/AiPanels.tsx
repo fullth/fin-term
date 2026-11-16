@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { trackVisitorAction } from '../lib/visitor-analytics';
 
 // 브리핑은 서버가 하루 한 번 만들어 공유한다. 패널은 App 이 받아 온 내용을 표시만 한다.
 interface BriefProps {
@@ -12,6 +13,18 @@ const BRIEF_NOTICE = 'AI가 뉴스와 시장 지표를 요약한 참고 자료�
 
 export function BriefPanel({ text, loading, err, generatedAt }: BriefProps) {
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded || !text) return;
+    let seconds = 0;
+    let last = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (document.visibilityState === 'visible' && document.hasFocus()) seconds += Math.min(1, (now - last) / 1000);
+      last = now;
+      if (seconds >= 10) { trackVisitorAction('brief_read'); window.clearInterval(timer); }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [expanded, text]);
 
   return (
     <div className="panel brief-panel">

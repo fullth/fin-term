@@ -5,6 +5,8 @@
   "type": "module",
   "description": "fin-term BFF — sources/* 를 HTTP/SSE 로 래핑. 시크릿·CORS 처리.",
   "scripts": {
+    "test:analytics": "tsx --test src/visitor-metrics.spec.ts src/visitor-routes.spec.ts",
+    "preview:admin": "tsx scripts/preview-admin.ts",
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

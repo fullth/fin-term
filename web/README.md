@@ -7,6 +7,8 @@ fin-term TUI 를 동일한 블룸버그 스타일 UI 로 재구현한 React DOM 
 
 ## 구조
 
+색상, 서체와 기본 UI의 공통 기준은 [디자인 시스템](../DESIGN.md)과 `web/design-system/`에서 관리합니다.
+
 ```
 web/
   server/   BFF — Express. sources/* 를 /api 로 노출 + SSE(시세·업비트) 중계.
@@ -75,6 +77,9 @@ PORT=9191 npm --prefix web/server start  # → http://localhost:9191
 | GET | `/api/crypto/news` | 코인 뉴스 (구글 뉴스 RSS) |
 | GET | `/api/brief` | 공개된 AI 브리핑 목록 (최근 90일) |
 | POST | `/api/visit` | 방문 기록 (IP 는 해시만 저장) |
+| POST | `/api/analytics` | 익명 쿠키 기반 화면 로드, 활동 시간, 핵심 행동 수집 |
+| GET | `/api/admin/analytics?days=7` | 관리자 전용 방문 분석, 7일 또는 30일 |
+| POST | `/api/admin/analytics/exclude` | 현재 운영자 브라우저를 새 방문 분석에서 제외 |
 | GET (SSE) | `/api/stream/quotes?symbols=...` | 시세·마켓 실시간 push |
 | GET (SSE) | `/api/stream/crypto?markets=...` | 업비트 실시간 체결가 중계 (요청한 마켓만) |
 
@@ -93,6 +98,17 @@ Railway 설정:
 1. New Project → Deploy from GitHub repo (fin-term)
 2. 환경변수(선택): `FINNHUB_KEY`, `ANTHROPIC_API_KEY`, `DB_PATH`, `IP_HASH_SALT` 등 — `web/server/.env.example` 참고. 없어도 무키 동작. `PORT` 자동 주입
 3. push 시 자동 빌드·배포. 헬스체크 `/health` 통과하면 라이브
+
+## 방문 분석
+
+관리자 `/admin`은 새 방문 분석을 표시합니다. 90일 익명 쿠키 기준이며 실제 사람 수와는 다릅니다.
+30분 비활동 또는 한국 날짜 변경 후 새 집계 세션으로 기록하고, 화면을 보며 조작한 시간 30초 또는 핵심 행동을 활동 기준으로 사용합니다.
+핵심 행동은 브리핑 전체보기 10초 확인, 관심종목 신규 추가, 내용이 있는 투자일지 최초 저장 성공입니다.
+개발 호스트와 알려진 봇은 제외하며 운영자는 대시보드에서 현재 브라우저를 제외할 수 있습니다.
+세션 데이터는 90일 보관하며 수집 요청 시 만료 데이터를 정리합니다. 기존 IP 통계는 합산하지 않습니다.
+`ADMIN_USERNAME`, `ADMIN_PASSWORD`, 영속적인 `DB_PATH` 설정이 필요합니다.
+`npm --prefix web/server run preview:admin`은 실제 DB와 분리된 로컬 예시 화면을 `127.0.0.1:9192/admin`에 띄웁니다.
+`npm --prefix web/server run test:analytics`로 집계 기준과 HTTP 수집 경로를 검증합니다.
 
 ## 미구현 (후속)
 

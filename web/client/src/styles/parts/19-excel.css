@@ -1,6 +1,7 @@
 
 /* ===== 엑셀 위장 모드 — 스프레드시트 골격. 테마와 무관하게 항상 고정 라이트 룩. ===== */
 .excel {
+  color-scheme: light;
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   background: #f3f2f1; color: #323130;
   font-family: "Segoe UI", "Malgun Gothic", -apple-system, sans-serif; font-size: 13px;

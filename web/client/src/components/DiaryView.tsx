@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { trackVisitorAction } from '../lib/visitor-analytics';
 import {
   emptyDiaryDraft,
   loadDiaryEntries,
@@ -99,11 +100,15 @@ export function DiaryView({ history }: Props) {
     (brief: BriefEntry | null, snapshot: DiaryDraft, mode: 'auto' | 'manual' | 'switch' = 'manual') => {
       clearAutosave();
       if (!brief) return true;
+      const previous = notesRef.current[brief.id];
+      const previouslyWritten = previous && [previous.thesis, previous.plan, previous.invalidation].some((value) => value.trim());
+      const firstNote = !previouslyWritten && [snapshot.thesis, snapshot.plan, snapshot.invalidation].some((value) => value.trim());
       const result = saveDiaryEntry(brief, snapshot);
       if (!result.saved) {
         setSaveStatus('error');
         return false;
       }
+      if (firstNote) trackVisitorAction('diary_save');
       notesRef.current = result.entries;
       setNotes(result.entries);
       dirtyRef.current = false;
